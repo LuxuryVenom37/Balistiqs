@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="sk" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Balistiqs – balistická kalkulačka</title>
+  <meta name="description" content="Offline balistická kalkulačka: výpočet dráhy strely, korekcie na terč a správa profilov zbraní.">
+
+  <!-- Téma: nastaví sa ešte pred vykreslením, aby neblikla nesprávna farba -->
+  <script>
+    try {
+      var t = localStorage.getItem('balistiqs.theme');
+      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) { /* localStorage nedostupný */ }
+  </script>
+
+  <!-- PWA -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="theme-color" content="#1e2226">
+  <meta name="color-scheme" content="dark light">
+
+  <!-- iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Balistiqs">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="sk_SK">
+  <meta property="og:title" content="Balistiqs – balistická kalkulačka">
+  <meta property="og:description" content="Offline balistická kalkulačka pre terén: dráha strely, korekcie a profily.">
+  <meta property="og:url" content="https://LuxuryVenom37.github.io/Balistiqs/">
+  <meta property="og:image" content="https://LuxuryVenom37.github.io/Balistiqs/icon-512.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="Ikona aplikácie Balistiqs">
+
+  <link rel="stylesheet" href="./styles.css">
+  <!-- app.js je ES modul; ballistics.js a presets.js importuje sám -->
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Preskočiť na obsah</a>
+
+  <header class="app-header">
+    <div class="brand">
+      <img src="./icon.svg" alt="" width="32" height="32">
+      <span class="brand-name">Balistiqs</span>
+    </div>
+
+    <nav class="tabbar" aria-label="Hlavná navigácia">
+      <div role="tablist" class="tabbar-list">
+        <button type="button" role="tab" class="tab" id="tab-ballistics" aria-controls="panel-ballistics" aria-selected="true" data-tab="ballistics">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c5-1 9-5 12-11M15 7l-1 4M15 7l-4 1"/><path d="M3 21h18"/></svg>
+          <span>Balistika</span>
+        </button>
+        <button type="button" role="tab" class="tab" id="tab-target" aria-controls="panel-target" aria-selected="false" tabindex="-1" data-tab="target">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>
+          <span>Terč</span>
+        </button>
+        <button type="button" role="tab" class="tab" id="tab-profiles" aria-controls="panel-profiles" aria-selected="false" tabindex="-1" data-tab="profiles">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+          <span>Profily</span>
+        </button>
+        <button type="button" role="tab" class="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+          <span>Nastavenia</span>
+        </button>
+      </div>
+    </nav>
+
+    <button type="button" class="icon-btn theme-toggle" data-action="toggle-theme" aria-label="Prepnúť tému">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+    </button>
+  </header>
+
+  <main id="main" class="app-main">
+    <!-- ===== Balistika ===== -->
+    <section id="panel-ballistics" class="panel" role="tabpanel" aria-labelledby="tab-ballistics" tabindex="0">
+      <div class="panel-head">
+        <h1 class="panel-title">Balistika</h1>
+        <div class="panel-tools">
+          <button type="button" class="btn btn-ghost btn-sm" data-action="show-quickstart">Rýchly štart</button>
+          <label class="switch">
+            <input type="checkbox" id="advanced-toggle" name="advanced">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-label">Pokročilé meteo a korekcie</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Rýchly štart -->
+      <article class="card quickstart" id="quickstart" aria-labelledby="quickstart-title" hidden>
+        <div class="card-head">
+          <h2 class="card-title" id="quickstart-title">Rýchly štart</h2>
+          <button type="button" class="icon-btn" data-action="close-quickstart" aria-label="Zavrieť rýchly štart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <ol class="steps">
+          <li><strong>Vyber profil</strong><span>Zvoľ šablónu náboja. Prázdne polia sa doplnia nominálnymi hodnotami profilu.</span></li>
+          <li><strong>Nastav vzdialenosť a vietor</strong><span>Zadaj vzdialenosť cieľa, rýchlosť vetra a ťukni na ciferník, odkiaľ vietor fúka.</span></li>
+          <li><strong>Odčítaj tabuľku alebo korekciu</strong><span>Korekciu na cieľ v MRAD, MOA a klikoch vidíš hore, celú DOPE tabuľku nižšie.</span></li>
+        </ol>
+      </article>
+
+      <div class="ballistics-layout">
+        <!-- ===== Vstupy ===== -->
+        <form id="ballistics-form" class="card form inputs-card" novalidate>
+          <fieldset class="group">
+            <legend>Profil</legend>
+            <div class="field">
+              <label for="profile">Šablóna náboja</label>
+              <select id="profile" name="profile"></select>
+            </div>
+            <p class="profile-note" id="profile-note"></p>
+            <div class="field-row">
+              <div class="field">
+                <div class="label-row"><label for="bc">BC <span class="unit">lb/in²</span></label><button type="button" class="help" data-help="bc" aria-label="Čo je BC?">?</button></div>
+                <input id="bc" name="bc" type="number" inputmode="decimal" step="0.001" min="0.01" max="3">
+              </div>
+              <div class="field">
+                <div class="label-row"><label for="drag-model">Krivka</label><button type="button" class="help" data-help="g1g7" aria-label="Čo je G1 a G7?">?</button></div>
+                <select id="drag-model" name="dragModel">
+                  <option value="">z profilu</option>
+                  <option value="G1">G1</option>
+                  <option value="G7">G7</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="mv">Úsťová rýchlosť <span class="unit">m/s</span></label>
+                <input id="mv" name="mv" type="number" inputmode="decimal" step="1" min="10" max="2000">
+              </div>
+              <div class="field">
+                <div class="label-row"><label for="sight-height">HOB <span class="unit">mm</span></label><button type="button" class="help" data-help="hob" aria-label="Čo je HOB?">?</button></div>
+                <input id="sight-height" name="sightHeight" type="number" inputmode="decimal" step="1" min="0" max="300">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="zero-distance">Nastrelenie <span class="unit">m</span></label>
+                <input id="zero-distance" name="zeroDistance" type="number" inputmode="decimal" step="1" min="1" max="3000">
+              </div>
+              <div class="field">
+                <label for="zero-offset">Zásah nad zámerným <span class="unit">cm</span></label>
+                <input id="zero-offset" name="zeroOffset" type="number" inputmode="decimal" step="0.5" min="-200" max="200">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <div class="label-row"><label for="click-unit">Jednotka kliku</label><button type="button" class="help" data-help="moa" aria-label="Rozdiel True MOA a IPHY">?</button></div>
+                <select id="click-unit" name="clickUnit">
+                  <option value="">z profilu</option>
+                  <option value="MRAD">MRAD</option>
+                  <option value="MOA">True MOA</option>
+                  <option value="IPHY">IPHY (Shooter's MOA)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="click-value">Hodnota kliku</label>
+                <input id="click-value" name="clickValue" type="number" inputmode="decimal" step="0.05" min="0.001" max="10">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>Streľba</legend>
+            <div class="field-row">
+              <div class="field">
+                <label for="target-distance">Vzdialenosť cieľa <span class="unit">m</span></label>
+                <input id="target-distance" name="targetDistance" type="number" inputmode="decimal" step="1" min="1" max="1500">
+              </div>
+              <div class="field">
+                <label for="incline">Uhol sklonu <span class="unit">°</span></label>
+                <input id="incline" name="incline" type="number" inputmode="decimal" step="1" min="-60" max="60" placeholder="0">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="table-step">Krok tabuľky</label>
+                <select id="table-step" name="tableStep">
+                  <optgroup label="Krátka vzdialenosť (do 100 m)">
+                    <option value="5">5 m</option>
+                    <option value="10">10 m</option>
+                  </optgroup>
+                  <optgroup label="Dlhá vzdialenosť (do 1500 m)">
+                    <option value="25">25 m</option>
+                    <option value="50">50 m</option>
+                    <option value="100">100 m</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div class="field">
+                <label for="table-max">Tabuľka do <span class="unit">m</span></label>
+                <input id="table-max" name="tableMax" type="number" inputmode="decimal" step="5" min="5" max="1500">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>Vietor</legend>
+            <div class="wind-layout">
+              <div class="wind-dial-wrap">
+                <svg id="wind-dial" class="wind-dial" viewBox="0 0 220 220" role="slider" tabindex="0"
+                     aria-label="Smer vetra – odkiaľ fúka" aria-valuemin="0" aria-valuemax="359" aria-valuenow="90"></svg>
+              </div>
+              <div class="wind-fields">
+                <div class="field">
+                  <label for="wind-speed">Rýchlosť <span class="unit">m/s</span></label>
+                  <input id="wind-speed" name="windSpeed" type="number" inputmode="decimal" step="0.5" min="0" max="100" placeholder="0">
+                </div>
+                <div class="field">
+                  <label for="wind-angle">Smer (odkiaľ) <span class="unit">°</span></label>
+                  <input id="wind-angle" name="windAngle" type="number" inputmode="decimal" step="5" min="0" max="360">
+                </div>
+                <p class="wind-readout muted" id="wind-readout" aria-live="polite"></p>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>Atmosféra</legend>
+            <div class="field-row">
+              <div class="field">
+                <label for="temperature">Teplota <span class="unit">°C</span></label>
+                <input id="temperature" name="temperature" type="number" inputmode="decimal" step="1" min="-60" max="60" placeholder="15">
+              </div>
+              <div class="field">
+                <label for="humidity">Vlhkosť <span class="unit">%</span></label>
+                <input id="humidity" name="humidity" type="number" inputmode="decimal" step="5" min="0" max="100" placeholder="50">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="pressure">Tlak <span class="unit">hPa</span></label>
+                <input id="pressure" name="pressure" type="number" inputmode="decimal" step="1" min="300" max="1200" placeholder="1013">
+              </div>
+              <div class="field">
+                <label for="pressure-type">Typ tlaku</label>
+                <select id="pressure-type" name="pressureType">
+                  <option value="station">Tlak stanice</option>
+                  <option value="qnh">QNH + nadm. výška</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" id="altitude-field">
+              <label for="altitude">Nadmorská výška <span class="unit">m</span></label>
+              <input id="altitude" name="altitude" type="number" inputmode="decimal" step="10" min="-500" max="9000" placeholder="0">
+            </div>
+          </fieldset>
+
+          <!-- Pokročilé -->
+          <fieldset class="group adv" data-adv hidden>
+            <legend>Atmosféra pri nastrelení (Zero Atmosphere)</legend>
+            <label class="check"><input type="checkbox" id="zero-same" name="zeroSame" checked> Rovnaká ako aktuálna</label>
+            <p class="hint hint--warn" id="zero-profile-note" hidden></p>
+            <div class="zero-atm" id="zero-atm-fields">
+              <div class="field-row">
+                <div class="field">
+                  <label for="zero-temperature">Teplota <span class="unit">°C</span></label>
+                  <input id="zero-temperature" name="zeroTemperature" type="number" inputmode="decimal" step="1" min="-60" max="60" placeholder="15">
+                </div>
+                <div class="field">
+                  <label for="zero-humidity">Vlhkosť <span class="unit">%</span></label>
+                  <input id="zero-humidity" name="zeroHumidity" type="number" inputmode="decimal" step="5" min="0" max="100" placeholder="50">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="zero-pressure">Tlak <span class="unit">hPa</span></label>
+                  <input id="zero-pressure" name="zeroPressure" type="number" inputmode="decimal" step="1" min="300" max="1200" placeholder="1013">
+                </div>
+                <div class="field">
+                  <label for="zero-altitude">Nadm. výška <span class="unit">m</span></label>
+                  <input id="zero-altitude" name="zeroAltitude" type="number" inputmode="decimal" step="10" min="-500" max="9000" placeholder="0">
+                </div>
+              </div>
+              <div class="field">
+                <label for="zero-pressure-type">Typ tlaku pri nastrelení</label>
+                <select id="zero-pressure-type" name="zeroPressureType">
+                  <option value="station">Tlak stanice</option>
+                  <option value="qnh">QNH + nadm. výška</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="group adv" data-adv hidden>
+            <legend>Rýchlosť a stabilita</legend>
+            <div class="field">
+              <label for="temp-sens">Teplotná citlivosť v0 <span class="unit">m/s na 1 °C</span></label>
+              <input id="temp-sens" name="tempSens" type="number" inputmode="decimal" step="0.1" min="-20" max="20" placeholder="0">
+              <p class="hint">Korekcia v0 sa prejaví, len keď sa teplota prachu (aktuálna teplota) líši od referenčnej teploty merania v0 – alebo od teploty pri nastrelení, ak referenčnú nezadáte a v Zero Atmosphere je nastavená iná teplota.</p>
+            </div>
+            <div class="field">
+              <label for="temp-ref-c">Ref. teplota merania v0 <span class="unit">°C</span></label>
+              <input id="temp-ref-c" name="tempRefC" type="number" inputmode="decimal" step="1" min="-60" max="80" placeholder="teplota nastrelenia">
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="twist">Stúpanie <span class="unit">mm/otáčku</span></label>
+                <input id="twist" name="twist" type="number" inputmode="decimal" step="1" min="50" max="2000">
+              </div>
+              <div class="field">
+                <label for="twist-dir">Smer drážok</label>
+                <select id="twist-dir" name="twistDir">
+                  <option value="">z profilu</option>
+                  <option value="RH">pravotočivé (RH)</option>
+                  <option value="LH">ľavotočivé (LH)</option>
+                </select>
+              </div>
+            </div>
+            <div class="sg-box">
+              <div class="label-row"><span class="sg-title">Stabilita Sg (Miller)</span><button type="button" class="help" data-help="sg" aria-label="Čo je Sg?">?</button></div>
+              <output id="sg-out" class="sg-out" for="twist">—</output>
+            </div>
+            <label class="check"><input type="checkbox" id="spin-drift" name="spinDrift" checked> Započítať spin drift (Litz)</label>
+          </fieldset>
+
+          <fieldset class="group adv" data-adv hidden>
+            <legend>Coriolisov efekt</legend>
+            <label class="check"><input type="checkbox" id="coriolis" name="coriolis"> Započítať rotáciu Zeme</label>
+            <div class="field-row">
+              <div class="field">
+                <label for="latitude">Zem. šírka <span class="unit">°</span></label>
+                <input id="latitude" name="latitude" type="number" inputmode="decimal" step="0.5" min="-90" max="90" placeholder="48">
+              </div>
+              <div class="field">
+                <label for="azimuth">Azimut streľby <span class="unit">°</span></label>
+                <input id="azimuth" name="azimuth" type="number" inputmode="decimal" step="1" min="0" max="360" placeholder="0">
+              </div>
+            </div>
+          </fieldset>
+
+          <p class="form-status" id="form-status" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary">Vypočítať</button>
+        </form>
+
+        <!-- ===== Výsledky ===== -->
+        <div class="results">
+          <div class="print-header" id="print-header" aria-hidden="true"></div>
+
+          <article class="card" aria-labelledby="solution-title">
+            <div class="card-head">
+              <h2 class="card-title" id="solution-title">Korekcia na cieľ</h2>
+              <span class="pill" id="solution-distance">—</span>
+            </div>
+            <dl class="stats solution" id="solution"></dl>
+            <ul class="warnings" id="result-warnings"></ul>
+          </article>
+
+          <article class="card" aria-labelledby="chart-title">
+            <div class="card-head">
+              <h2 class="card-title" id="chart-title">Trajektória</h2>
+            </div>
+            <div class="chart-wrap">
+              <svg id="trajectory-chart" class="chart" viewBox="0 0 640 300" tabindex="0" role="img"
+                   aria-label="Graf trajektórie – šípkami alebo ťuknutím zobrazíte hodnoty"></svg>
+            </div>
+            <p class="chart-readout" id="chart-readout" aria-live="polite">Ťuknite do grafu pre hodnoty v danej vzdialenosti.</p>
+          </article>
+
+          <article class="card" aria-labelledby="table-title">
+            <div class="card-head card-head--wrap">
+              <h2 class="card-title" id="table-title">DOPE tabuľka</h2>
+              <div class="btn-group">
+                <button type="button" class="btn btn-ghost btn-sm" data-action="copy-table">Kopírovať tabuľku</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-action="export-csv">Export CSV</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-action="print-card">Tlačová karta</button>
+              </div>
+            </div>
+            <div class="fallback-badge" id="fallback-badge" hidden></div>
+            <div class="legend">
+              <span class="legend-chip legend-chip--trans">Transzonická (Mach 1,2–0,8)</span>
+              <span class="legend-chip legend-chip--sub">Podzvuková (&lt; Mach 0,8)</span>
+              <button type="button" class="help" data-help="transonic" aria-label="Čo je transzonická zóna?">?</button>
+              <span class="legend-note muted">Korekcia: + hore / + vpravo · <button type="button" class="help help-inline" data-help="mrad" aria-label="Čo je MRAD?">MRAD ?</button></span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table dope-table" id="dope-table">
+                <caption class="visually-hidden">DOPE tabuľka – korekcie podľa vzdialenosti</caption>
+                <thead id="dope-head"></thead>
+                <tbody id="dope-body">
+                  <tr class="empty-row"><td colspan="14">Zatiaľ žiadne údaje.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card" aria-labelledby="pbr-title">
+            <h2 class="card-title" id="pbr-title">PBR / GEE</h2>
+            <p class="muted small">Nájde nastrelenie, pri ktorom strela neopustí zónu ±tolerancia čo najďalej.</p>
+            <form id="pbr-form" class="inline-form" novalidate>
+              <div class="field">
+                <label for="pbr-tolerance">Tolerancia zóny ± <span class="unit">cm</span></label>
+                <input id="pbr-tolerance" name="pbrTolerance" type="number" inputmode="decimal" step="0.5" min="0.5" max="100" value="4">
+              </div>
+              <button type="submit" class="btn btn-secondary">Vypočítať PBR</button>
+            </form>
+            <dl class="stats pbr-out" id="pbr-out" hidden></dl>
+            <button type="button" class="btn btn-ghost" id="pbr-apply" hidden>Použiť ako nastrelenie</button>
+          </article>
+
+          <article class="card adv" data-adv hidden aria-labelledby="truing-title">
+            <div class="label-row"><h2 class="card-title" id="truing-title">Truing</h2><button type="button" class="help" data-help="truing" aria-label="Čo je truing?">?</button></div>
+            <p class="muted small">Zadaj, akú korekciu si na danej vzdialenosti skutočne potreboval na zásah.</p>
+            <form id="truing-form" class="inline-form" novalidate>
+              <div class="field-row">
+                <div class="field">
+                  <label for="truing-distance">Vzdialenosť <span class="unit">m</span></label>
+                  <input id="truing-distance" name="truingDistance" type="number" inputmode="decimal" step="1" min="1" max="1500">
+                </div>
+                <div class="field">
+                  <label for="truing-correction">Skutočná korekcia <span class="unit">MRAD, + hore</span></label>
+                  <input id="truing-correction" name="truingCorrection" type="number" inputmode="decimal" step="0.1" min="-100" max="100">
+                </div>
+              </div>
+              <div class="btn-group">
+                <button type="submit" class="btn btn-secondary" value="v0">Navrhnúť v0</button>
+                <button type="submit" class="btn btn-secondary" value="bc">Navrhnúť BC</button>
+              </div>
+            </form>
+            <p class="truing-out" id="truing-out" hidden></p>
+            <button type="button" class="btn btn-ghost" id="truing-apply" hidden>Použiť návrh</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Terč ===== -->
+    <section id="panel-target" class="panel" role="tabpanel" aria-labelledby="tab-target" tabindex="0" hidden>
+      <div class="panel-head">
+        <h1 class="panel-title">Terč</h1>
+      </div>
+
+      <fieldset class="segmented segmented--3 mode-switch" id="tg-mode">
+        <legend class="visually-hidden">Režim kalibrácie</legend>
+        <label class="segment"><input type="radio" name="tgMode" value="optic" checked><span>Optika</span></label>
+        <label class="segment"><input type="radio" name="tgMode" value="dot"><span>Kolimátor</span></label>
+        <label class="segment"><input type="radio" name="tgMode" value="iron"><span>Mechanické mieridlá</span></label>
+      </fieldset>
+
+      <div class="target-layout">
+        <!-- ===== Terč ===== -->
+        <article class="card target-card" aria-labelledby="tg-target-title">
+          <div class="card-head card-head--wrap">
+            <h2 class="card-title" id="tg-target-title">Zásah na terči</h2>
+            <div class="seg-mini" role="group" aria-label="Pozadie terča">
+              <button type="button" class="seg-mini-btn" data-bg="grid" aria-pressed="true">1 cm</button>
+              <button type="button" class="seg-mini-btn" data-bg="rings" aria-pressed="false">Kruhy</button>
+              <button type="button" class="seg-mini-btn" data-bg="angular" aria-pressed="false">MRAD/MOA</button>
+            </div>
+          </div>
+          <div class="target-wrap">
+            <svg id="tg-svg" class="target-svg" viewBox="-100 -100 200 200" role="application" tabindex="0"
+                 aria-roledescription="terč" aria-label="Terč – ťuknite alebo potiahnite bod zásahu, šípkami posuniete jemne"></svg>
+          </div>
+          <p class="muted small target-hint">Ťuknite alebo potiahnite <strong>bod zásahu (POI)</strong>. Šípky posunú o 0,5 cm, so Shift o 0,1 cm. Kríž = zámerný bod.</p>
+
+          <form id="tg-form" class="form" novalidate>
+            <div class="field-row">
+              <div class="field">
+                <label for="tg-distance">Vzdialenosť terča <span class="unit">m</span></label>
+                <input id="tg-distance" name="tgDistance" type="number" inputmode="decimal" step="1" min="1" max="1500" value="100">
+              </div>
+              <div class="field">
+                <label for="tg-span">Rozsah zobrazenia</label>
+                <select id="tg-span" name="tgSpan">
+                  <option value="auto">Automaticky</option>
+                  <option value="5">± 5 cm</option>
+                  <option value="10">± 10 cm</option>
+                  <option value="25">± 25 cm</option>
+                  <option value="50">± 50 cm</option>
+                  <option value="100">± 100 cm</option>
+                </select>
+              </div>
+            </div>
+            <div class="quick-dist" data-mode="dot" role="group" aria-label="Rýchla voľba vzdialenosti" hidden>
+              <button type="button" class="chip-btn" data-dist="7">7 m</button>
+              <button type="button" class="chip-btn" data-dist="10">10 m</button>
+              <button type="button" class="chip-btn" data-dist="15">15 m</button>
+              <button type="button" class="chip-btn" data-dist="25">25 m</button>
+              <button type="button" class="chip-btn" data-dist="50">50 m</button>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="tg-poi-x">Zásah vodorovne <span class="unit">cm, + vpravo</span></label>
+                <input id="tg-poi-x" name="tgPoiX" type="number" inputmode="decimal" step="0.1" min="-500" max="500" value="0">
+              </div>
+              <div class="field">
+                <label for="tg-poi-y">Zásah zvislo <span class="unit">cm, + hore</span></label>
+                <input id="tg-poi-y" name="tgPoiY" type="number" inputmode="decimal" step="0.1" min="-500" max="500" value="0">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="tg-aim">Požadovaný zásah <span class="unit">cm nad stredom</span></label>
+                <input id="tg-aim" name="tgAim" type="number" inputmode="decimal" step="0.5" min="-100" max="100" value="0">
+              </div>
+              <div class="field field--end">
+                <button type="button" class="btn btn-secondary" data-action="tg-reset">Vynulovať zásah</button>
+              </div>
+            </div>
+          </form>
+        </article>
+
+        <div class="results">
+          <!-- ===== Nastavenie mieridiel ===== -->
+          <article class="card" aria-labelledby="tg-settings-title">
+            <h2 class="card-title" id="tg-settings-title">Nastavenie mieridiel</h2>
+            <form id="tg-settings" class="form" novalidate>
+              <!-- Optika -->
+              <div class="field" data-mode="optic">
+                <label for="tg-optic-click">Hodnota kliku optiky</label>
+                <select id="tg-optic-click" name="tgOpticClick">
+                  <option value="mrad:0.1">0,1 MRAD</option>
+                  <option value="mrad:0.05">0,05 MRAD</option>
+                  <option value="mm:10:100">1 cm / 100 m</option>
+                  <option value="moa:0.25">1/4 MOA (0,25)</option>
+                  <option value="moa:0.125">1/8 MOA (0,125)</option>
+                  <option value="moa:0.5">1/2 MOA (0,5)</option>
+                  <option value="custom">Vlastná…</option>
+                </select>
+              </div>
+              <div class="field-row" data-mode="optic" data-custom="optic" hidden>
+                <div class="field">
+                  <label for="tg-optic-value">Vlastný klik</label>
+                  <input id="tg-optic-value" name="tgOpticValue" type="number" inputmode="decimal" step="0.01" min="0.001" max="10" value="0.1">
+                </div>
+                <div class="field">
+                  <label for="tg-optic-unit">Jednotka</label>
+                  <select id="tg-optic-unit" name="tgOpticUnit">
+                    <option value="mrad">MRAD</option>
+                    <option value="moa">MOA</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Kolimátor -->
+              <div class="field" data-mode="dot" hidden>
+                <label for="tg-dot-click">Hodnota kliku kolimátora</label>
+                <select id="tg-dot-click" name="tgDotClick">
+                  <option value="moa:1">1 MOA</option>
+                  <option value="moa:0.5">0,5 MOA</option>
+                  <option value="moa:0.25">0,25 MOA</option>
+                  <option value="mm:10:100">1 cm / 100 m</option>
+                  <option value="mm:10:25">1 cm / 25 m</option>
+                  <option value="mrad:0.1">0,1 MRAD</option>
+                  <option value="custom">Vlastná (X mm na Y m)…</option>
+                </select>
+              </div>
+              <div class="field-row" data-mode="dot" data-custom="dot" hidden>
+                <div class="field">
+                  <label for="tg-dot-mm">Posun <span class="unit">mm</span></label>
+                  <input id="tg-dot-mm" name="tgDotMm" type="number" inputmode="decimal" step="0.5" min="0.01" max="1000" value="10">
+                </div>
+                <div class="field">
+                  <label for="tg-dot-m">na vzdialenosť <span class="unit">m</span></label>
+                  <input id="tg-dot-m" name="tgDotM" type="number" inputmode="decimal" step="1" min="1" max="1000" value="100">
+                </div>
+              </div>
+
+              <!-- MOA typ (optika aj kolimátor) -->
+              <fieldset class="segmented moa-switch" data-mode="optic dot" id="tg-moa">
+                <legend>Typ MOA <button type="button" class="help" data-help="moa" aria-label="Rozdiel True MOA a IPHY">?</button></legend>
+                <label class="segment"><input type="radio" name="tgMoa" value="moa" checked><span>True MOA<small>2,9089 cm/100 m</small></span></label>
+                <label class="segment"><input type="radio" name="tgMoa" value="iphy"><span>IPHY<small>2,7778 cm/100 m</small></span></label>
+              </fieldset>
+
+              <div class="note note--hob" data-mode="dot" hidden>
+                <div class="label-row"><strong>Výška nad hlavňou (HOB) na krátku vzdialenosť</strong><button type="button" class="help" data-help="hob" aria-label="Čo je HOB?">?</button></div>
+                <p>Kolimátor sedí vysoko nad osou hlavne. Na 7–25 m strela ešte stúpa k zámernej priamke, preto zásah býva <strong>nižšie</strong> zhruba o HOB, aj keď je zbraň správne nastrelená na väčšiu vzdialenosť. Na krátku vzdialenosť nastreľujte s cieľovou odchýlkou z prepočtu nižšie, nie na stred.</p>
+                <p class="muted small" id="tg-hob-info"></p>
+              </div>
+
+              <!-- Mechanické mieridlá -->
+              <div class="field-row" data-mode="iron" hidden>
+                <div class="field">
+                  <label for="tg-radius">Zámerná dĺžka</label>
+                  <select id="tg-radius" name="tgRadius">
+                    <option value="130">130 mm</option>
+                    <option value="155" selected>155 mm</option>
+                    <option value="180">180 mm</option>
+                    <option value="500">500 mm</option>
+                    <option value="custom">Vlastná…</option>
+                  </select>
+                </div>
+                <div class="field" data-custom="iron" hidden>
+                  <label for="tg-radius-custom">Vlastná <span class="unit">mm</span></label>
+                  <input id="tg-radius-custom" name="tgRadiusCustom" type="number" inputmode="decimal" step="1" min="20" max="2000" value="400">
+                </div>
+              </div>
+              <fieldset class="segmented" data-mode="iron" hidden>
+                <legend>Čím korigujem <button type="button" class="help" data-help="fors" aria-label="Čo je pravidlo FORS?">?</button></legend>
+                <label class="segment"><input type="radio" name="tgIronPart" value="rear" checked><span>Zadný cieľnik</span></label>
+                <label class="segment"><input type="radio" name="tgIronPart" value="front"><span>Predná muška</span></label>
+              </fieldset>
+              <div class="field-row" data-mode="iron" hidden>
+                <div class="field">
+                  <label for="tg-micro">Posun na klik <span class="unit">mm (voliteľné)</span></label>
+                  <input id="tg-micro" name="tgMicro" type="number" inputmode="decimal" step="0.01" min="0.001" max="10" placeholder="napr. 0,05">
+                </div>
+                <div class="field" data-iron-part="front">
+                  <label for="tg-front-height">Aktuálna výška mušky <span class="unit">mm (voliteľné)</span></label>
+                  <input id="tg-front-height" name="tgFrontHeight" type="number" inputmode="decimal" step="0.01" min="0.1" max="100" placeholder="napr. 6,20">
+                </div>
+              </div>
+            </form>
+          </article>
+
+          <!-- ===== Korekcia ===== -->
+          <article class="card" aria-labelledby="tg-result-title">
+            <div class="card-head">
+              <h2 class="card-title" id="tg-result-title">Korekcia</h2>
+              <span class="pill" id="tg-click-label">—</span>
+            </div>
+            <div class="tg-results" id="tg-results" aria-live="polite"></div>
+            <div class="fors" data-mode="iron" hidden>
+              <div class="label-row"><h3 class="fors-title">Pravidlo FORS</h3><button type="button" class="help" data-help="fors" aria-label="Čo je pravidlo FORS?">?</button></div>
+              <svg id="fors-svg" class="fors-svg" viewBox="0 0 360 150" role="img" aria-labelledby="fors-desc"></svg>
+              <p class="muted small" id="fors-desc"></p>
+            </div>
+          </article>
+
+          <!-- ===== Prepočet ===== -->
+          <article class="card" aria-labelledby="tg-transfer-title">
+            <h2 class="card-title" id="tg-transfer-title">Prepočet na inú vzdialenosť</h2>
+            <p class="muted small" id="tg-transfer-profile">Používa profil a podmienky zo záložky Balistika.</p>
+            <form id="tg-transfer-form" class="inline-form" novalidate>
+              <div class="field">
+                <label for="tg-transfer-distance">Iná vzdialenosť <span class="unit">m</span></label>
+                <input id="tg-transfer-distance" name="tgTransferDistance" type="number" inputmode="decimal" step="1" min="1" max="1500" value="50">
+              </div>
+              <button type="submit" class="btn btn-secondary">Prepočítať toto nastrelenie na inú vzdialenosť</button>
+            </form>
+            <div class="tg-transfer-out" id="tg-transfer-out" hidden></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Profily ===== -->
+    <section id="panel-profiles" class="panel" role="tabpanel" aria-labelledby="tab-profiles" tabindex="0" hidden>
+      <div class="panel-head">
+        <h1 class="panel-title">Profily</h1>
+        <div class="panel-tools">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="pr-new">Nový profil</button>
+        </div>
+      </div>
+
+      <!-- Prijatý zdieľaný profil (z odkazu) -->
+      <article class="card incoming" id="pr-incoming" aria-labelledby="pr-incoming-title" hidden>
+        <h2 class="card-title" id="pr-incoming-title">Prijatý zdieľaný profil</h2>
+        <p class="muted small">Profil prišiel cez odkaz. Pred uložením si skontrolujte hodnoty – stav overenia sa nastaví na „Nominál – overiť“, lebo údaje patria k inej zbrani.</p>
+        <div id="pr-incoming-body"></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" data-action="pr-incoming-save">Uložiť do mojich profilov</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="pr-incoming-drop">Zahodiť</button>
+        </div>
+      </article>
+
+      <div class="profiles-layout" id="profiles-layout">
+        <div class="profiles-col">
+          <article class="card">
+            <h2 class="card-title">Zamknuté šablóny</h2>
+            <p class="muted small">Šablóny sa nedajú prepísať. Úpravou vznikne nový vlastný profil, prázdne polia v ňom ostanú na nominálnych hodnotách šablóny.</p>
+            <div id="pr-presets" class="preset-cards"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2 class="card-title">Moje uložené profily</h2>
+              <span class="pill" id="pr-count">0</span>
+            </div>
+            <p class="origin-legend small">
+              <span class="origin-chip origin-chip--user">VLASTNÉ</span> zadané vami
+              <span class="origin-chip origin-chip--fallback">NOMINÁL</span> doplnené zo šablóny
+            </p>
+            <ul id="pr-list" class="profile-list"></ul>
+          </article>
+
+          <article class="card" aria-labelledby="pr-truing-title">
+            <div class="card-head">
+              <h2 class="card-title" id="pr-truing-title">Truing pomocník</h2>
+              <button type="button" class="help" data-help="truing" aria-label="Čo je truing?">?</button>
+            </div>
+            <p class="muted small">Zadajte, o koľko strela skutočne klesla (alebo akú korekciu ste potrebovali) na známej vzdialenosti. Na bližších vzdialenostiach sa ladí v0, na dlhších (blízko transzonickej zóny) BC. Atmosféra sa berie zo záložky Balistika, bez vetra a sklonu.</p>
+            <form id="pr-truing-form" class="form" novalidate>
+              <div class="field">
+                <label for="pr-truing-profile">Profil</label>
+                <select id="pr-truing-profile"></select>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="pr-truing-distance">Vzdialenosť <span class="unit">m</span></label>
+                  <input id="pr-truing-distance" type="number" inputmode="decimal" min="1" max="1500" step="1" value="500">
+                </div>
+                <div class="field">
+                  <label for="pr-truing-kind">Čo ste namerali</label>
+                  <select id="pr-truing-kind">
+                    <option value="cm">Pokles pod zámerným bodom (cm)</option>
+                    <option value="mrad">Potrebná korekcia (MRAD)</option>
+                    <option value="moa">Potrebná korekcia (True MOA)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="pr-truing-value">Hodnota</label>
+                  <input id="pr-truing-value" type="number" inputmode="decimal" step="0.1" aria-describedby="pr-truing-value-hint">
+                  <p class="hint" id="pr-truing-value-hint">Pri voľbe cm: kladné číslo = zásah pod zámerným bodom (pokles), záporné = nad ním.</p>
+                </div>
+                <div class="field">
+                  <label for="pr-truing-target">Upraviť</label>
+                  <select id="pr-truing-target">
+                    <option value="auto">Automaticky podľa vzdialenosti</option>
+                    <option value="v0">Úsťovú rýchlosť v0</option>
+                    <option value="bc">BC</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-secondary">Navrhnúť úpravu</button>
+            </form>
+            <div id="pr-truing-out" class="truing-out" hidden></div>
+          </article>
+        </div>
+
+        <!-- Editor profilu -->
+        <article class="card editor-card" id="pr-editor-card" aria-labelledby="pr-editor-title" hidden>
+          <div class="card-head">
+            <h2 class="card-title" id="pr-editor-title">Upraviť profil</h2>
+            <span class="pill" id="pr-editor-summary"></span>
+          </div>
+          <p class="muted small" id="pr-editor-hint">Prázdne pole = nominálna hodnota šablóny (zobrazená sivo). Vyplnené pole = vaša hodnota.</p>
+          <form id="pr-editor" class="form" novalidate>
+            <fieldset class="group">
+              <legend>Identita</legend>
+              <div class="field">
+                <div class="label-row"><label for="pe-name">Názov</label><span class="origin-chip" data-origin-for="name"></span></div>
+                <input id="pe-name" data-path="name" type="text" maxlength="80" autocomplete="off">
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="pe-label">Označenie <span class="unit">napr. Lov, Súťaž</span></label>
+                  <input id="pe-label" data-meta="label" type="text" maxlength="24" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="pe-parent">Východisková šablóna</label>
+                  <select id="pe-parent" data-meta="parentId"></select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="pe-verification">Stav overenia</label>
+                <select id="pe-verification" data-meta="verification">
+                  <option value="NOMINAL_OVERIT">Nominál – overiť</option>
+                  <option value="OVERENE_BOX">Overené – údaje z krabičky</option>
+                  <option value="NAMERANE_CHRONO">Namerané – chronograf / truing</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="pe-note">Poznámka</label>
+                <textarea id="pe-note" data-meta="note" rows="2" maxlength="500"></textarea>
+              </div>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Hlaveň</legend>
+              <div class="field-row">
+                <div class="field">
+                  <div class="label-row"><label for="pe-barrel">Dĺžka hlavne <span class="unit">mm</span></label><span class="origin-chip" data-origin-for="barrel.lengthMm"></span></div>
+                  <input id="pe-barrel" data-path="barrel.lengthMm" type="text" inputmode="decimal">
+                  <p class="hint" id="pe-barrel-ref"></p>
+                </div>
+                <div class="field">
+                  <div class="label-row"><label for="pe-twist">Stúpanie <span class="unit">mm na otáčku</span></label><span class="origin-chip" data-origin-for="barrel.twistMm"></span></div>
+                  <input id="pe-twist" data-path="barrel.twistMm" type="text" inputmode="decimal">
+                  <p class="hint" id="pe-twist-hint"></p>
+                </div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="pe-estimate" data-meta="estimateV0">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span class="switch-label">Hrubý odhad korekcie v0 podľa dĺžky hlavne</span>
+              </label>
+              <p class="hint" id="pe-estimate-out"></p>
+              <div class="field">
+                <div class="label-row"><label for="pe-twist-dir">Smer vývrtu</label><span class="origin-chip" data-origin-for="barrel.twistDirection"></span></div>
+                <select id="pe-twist-dir" data-path="barrel.twistDirection">
+                  <option value="">zo šablóny</option>
+                  <option value="RH">RH – pravotočivý</option>
+                  <option value="LH">LH – ľavotočivý</option>
+                </select>
+              </div>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Mieridlá</legend>
+              <div class="field-row">
+                <div class="field">
+                  <div class="label-row"><label for="pe-sight-type">Typ mieridiel</label><span class="origin-chip" data-origin-for="sight.type"></span></div>
+                  <select id="pe-sight-type" data-path="sight.type">
+                    <option value="">zo šablóny</option>
+                    <option value="scope">Puškohľad</option>
+                    <option value="lpvo">LPVO</option>
+                    <option value="red_dot">Kolimátor</option>
+                    <option value="red_dot_or_lpvo">Kolimátor / LPVO</option>
+                    <option value="iron">Mechanické mieridlá</option>
+                    <option value="red_dot_or_iron">Kolimátor / mechanické</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <div class="label-row"><label for="pe-hob">HOB <span class="unit">mm</span></label><button type="button" class="help" data-help="hob" aria-label="Čo je HOB?">?</button><span class="origin-chip" data-origin-for="sight.heightMm"></span></div>
+                  <input id="pe-hob" data-path="sight.heightMm" type="text" inputmode="decimal">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <div class="label-row"><label for="pe-click-unit">Jednotka kliku</label><button type="button" class="help" data-help="moa" aria-label="Rozdiel True MOA a IPHY">?</button><span class="origin-chip" data-origin-for="sight.clickUnit"></span></div>
+                  <select id="pe-click-unit" data-path="sight.clickUnit">
+                    <option value="">zo šablóny</option>
+                    <option value="MRAD">MRAD</option>
+                    <option value="MOA">True MOA</option>
+                    <option value="IPHY">IPHY (Shooter's MOA)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <div class="label-row"><label for="pe-click-value">Hodnota kliku</label><span class="origin-chip" data-origin-for="sight.clickValue"></span></div>
+                  <input id="pe-click-value" data-path="sight.clickValue" type="text" inputmode="decimal">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <div class="label-row"><label for="pe-radius">Zámerná dĺžka <span class="unit">mm</span></label><button type="button" class="help" data-help="fors" aria-label="Pravidlo FORS">?</button><span class="origin-chip" data-origin-for="sight.sightRadiusMm"></span></div>
+                  <input id="pe-radius" data-path="sight.sightRadiusMm" type="text" inputmode="decimal">
+                </div>
+                <div class="field">
+                  <div class="label-row"><label for="pe-front">Výška mušky <span class="unit">mm, voliteľné</span></label><span class="origin-chip" data-origin-for="extra.frontSightHeightMm"></span></div>
+                  <input id="pe-front" data-extra="frontSightHeightMm" type="text" inputmode="decimal">
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Strela</legend>
+              <div class="field">
+                <div class="label-row"><label for="pe-shape">Typ strely</label><button type="button" class="help" data-help="g1g7" aria-label="Čo je G1 a G7?">?</button><span class="origin-chip" data-origin-for="bullet.shape"></span></div>
+                <select id="pe-shape" data-path="bullet.shape"></select>
+                <p class="hint" id="pe-shape-rec"></p>
+              </div>
+              <div class="field-row field-row--3">
+                <div class="field">
+                  <div class="label-row"><label for="pe-mass">Hmotnosť <span class="unit">gr</span></label><span class="origin-chip" data-origin-for="bullet.massGr"></span></div>
+                  <input id="pe-mass" data-path="bullet.massGr" type="text" inputmode="decimal">
+                  <p class="hint" id="pe-mass-hint"></p>
+                </div>
+                <div class="field">
+                  <div class="label-row"><label for="pe-diameter">Priemer <span class="unit">mm</span></label><span class="origin-chip" data-origin-for="bullet.diameterMm"></span></div>
+                  <input id="pe-diameter" data-path="bullet.diameterMm" type="text" inputmode="decimal">
+                </div>
+                <div class="field">
+                  <div class="label-row"><label for="pe-length">Dĺžka <span class="unit">mm</span></label><span class="origin-chip" data-origin-for="bullet.lengthMm"></span></div>
+                  <input id="pe-length" data-path="bullet.lengthMm" type="text" inputmode="decimal">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <div class="label-row"><label for="pe-bc">BC <span class="unit">lb/in²</span></label><button type="button" class="help" data-help="bc" aria-label="Čo je BC?">?</button><span class="origin-chip" data-origin-for="bullet.bc"></span></div>
+                  <input id="pe-bc" data-path="bullet.bc" type="text" inputmode="decimal">
+                </div>
+                <div class="field">
+                  <div class="label-row"><label for="pe-drag">Odporový model</label><span class="origin-chip" data-origin-for="bullet.dragModel"></span></div>
+                  <select id="pe-drag" data-path="bullet.dragModel">
+                    <option value="">zo šablóny</option>
+                    <option value="G1">G1</option>
+                    <option value="G7">G7</option>
+                  </select>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Rýchlosť</legend>
+              <div class="field-row field-row--3">
+                <div class="field">
+                  <div class="label-row"><label for="pe-v0">v0 <span class="unit">m/s</span></label><span class="origin-chip" data-origin-for="muzzleVelocityMs"></span></div>
+                  <input id="pe-v0" data-path="muzzleVelocityMs" type="text" inputmode="decimal">
+                </div>
+                <div class="field">
+                  <label for="pe-temp-sens">Teplotná citlivosť <span class="unit">m/s na °C</span></label>
+                  <input id="pe-temp-sens" data-extra="tempSens" type="text" inputmode="decimal" placeholder="0">
+                </div>
+                <div class="field">
+                  <label for="pe-temp-ref">v0 merané pri <span class="unit">°C</span></label>
+                  <input id="pe-temp-ref" data-extra="tempRefC" type="text" inputmode="decimal" placeholder="teplota nastrelenia">
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Nastrelenie</legend>
+              <div class="field-row">
+                <div class="field">
+                  <div class="label-row"><label for="pe-zero">Vzdialenosť <span class="unit">m</span></label><span class="origin-chip" data-origin-for="zero.distanceM"></span></div>
+                  <input id="pe-zero" data-path="zero.distanceM" type="text" inputmode="decimal">
+                </div>
+                <div class="field">
+                  <div class="label-row"><label for="pe-offset">Cieľová odchýlka <span class="unit">cm, + hore</span></label><span class="origin-chip" data-origin-for="zero.offsetCm"></span></div>
+                  <input id="pe-offset" data-path="zero.offsetCm" type="text" inputmode="decimal">
+                </div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="pe-zero-atm" data-meta="zeroAtmEnabled">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span class="switch-label">Zero Atmosphere – iné podmienky pri nastreľovaní</span>
+              </label>
+              <div id="pe-zero-atm-fields" class="field-grid" hidden>
+                <div class="field">
+                  <label for="pe-za-temp">Teplota <span class="unit">°C</span></label>
+                  <input id="pe-za-temp" data-zero="temperatureC" type="text" inputmode="decimal" placeholder="15">
+                </div>
+                <div class="field">
+                  <label for="pe-za-pressure">Tlak <span class="unit">hPa</span></label>
+                  <input id="pe-za-pressure" data-zero="pressureHpa" type="text" inputmode="decimal" placeholder="1013">
+                </div>
+                <div class="field">
+                  <label for="pe-za-type">Druh tlaku</label>
+                  <select id="pe-za-type" data-zero="pressureType">
+                    <option value="station">Staničný (absolútny)</option>
+                    <option value="qnh">QNH (prepočítaný na hladinu mora)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pe-za-hum">Vlhkosť <span class="unit">%</span></label>
+                  <input id="pe-za-hum" data-zero="humidityPct" type="text" inputmode="decimal" placeholder="50">
+                </div>
+                <div class="field">
+                  <label for="pe-za-alt">Nadm. výška <span class="unit">m</span></label>
+                  <input id="pe-za-alt" data-zero="altitudeM" type="text" inputmode="decimal" placeholder="0">
+                </div>
+              </div>
+            </fieldset>
+
+            <ul class="warnings" id="pr-editor-warnings"></ul>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Uložiť profil</button>
+              <button type="button" class="btn btn-ghost" data-action="pr-cancel">Zrušiť</button>
+            </div>
+          </form>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== Nastavenia ===== -->
+    <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
+      <h1 class="panel-title">Nastavenia</h1>
+      <div class="settings-layout">
+        <article class="card">
+          <h2 class="card-title">Zálohovanie knižnice</h2>
+          <p class="muted small">Export uloží všetky vlastné profily a nastavenia do súboru JSON. Šablóny sú súčasťou aplikácie a neexportujú sa.</p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="st-export">Exportovať JSON</button>
+          </div>
+          <form id="st-import-form" class="form" novalidate>
+            <div class="field">
+              <label for="st-import-file">Importovať súbor JSON</label>
+              <input id="st-import-file" type="file" accept="application/json,.json">
+            </div>
+            <fieldset class="segmented">
+              <legend>Pri importe</legend>
+              <label class="segment"><input type="radio" name="stImportMode" value="merge" checked><span>Zlúčiť</span></label>
+              <label class="segment"><input type="radio" name="stImportMode" value="replace"><span>Nahradiť</span></label>
+            </fieldset>
+            <p class="hint" id="st-import-hint">Zlúčiť: pridá nové profily a aktualizuje tie s rovnakým ID, ak sú v súbore novšie.</p>
+            <button type="submit" class="btn btn-secondary btn-sm" id="st-import-btn">Importovať</button>
+          </form>
+          <div id="st-import-out" class="import-out" hidden></div>
+        </article>
+
+        <article class="card">
+          <h2 class="card-title">Zdieľanie profilu</h2>
+          <p class="muted small">Odkaz obsahuje profil zakódovaný v adrese (Base64) – nikam sa neodosiela. Príjemca ho pred uložením uvidí a skontroluje.</p>
+          <div class="field">
+            <label for="st-share-profile">Profil</label>
+            <select id="st-share-profile"></select>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="st-share">Kopírovať odkaz pre kamaráta</button>
+          </div>
+          <div class="share-out" id="st-share-out" hidden>
+            <label for="st-share-url" class="small">Odkaz</label>
+            <input id="st-share-url" type="text" readonly>
+          </div>
+        </article>
+
+        <article class="card card--wide">
+          <div class="card-head">
+            <h2 class="card-title">Audit nominálnych hodnôt</h2>
+            <span class="pill" id="st-audit-count"></span>
+          </div>
+          <p class="muted small">Polia, ktoré bežia na nominálnych hodnotách (<code>NOMINAL_FALLBACK</code>) alebo patria k neovereným profilom (<code>NOMINAL_OVERIT</code>). Ťuknutím na pole ho otvoríte na úpravu.</p>
+          <div id="st-audit" class="audit"></div>
+        </article>
+
+        <article class="card">
+          <h2 class="card-title">Jednotky</h2>
+          <fieldset class="segmented segmented--3">
+            <legend>Profil jednotiek</legend>
+            <label class="segment"><input type="radio" name="units" value="SK_HYBRID"><span>SK Hybrid</span></label>
+            <label class="segment"><input type="radio" name="units" value="METRIC"><span>Metrické</span></label>
+            <label class="segment"><input type="radio" name="units" value="IMPERIAL"><span>Imperiálne</span></label>
+          </fieldset>
+          <p class="hint" id="st-units-hint"></p>
+        </article>
+
+        <article class="card">
+          <h2 class="card-title">Vzhľad</h2>
+          <fieldset class="segmented" aria-describedby="theme-hint">
+            <legend>Téma</legend>
+            <label class="segment">
+              <input type="radio" name="theme" value="dark">
+              <span>Terénny (tmavý)</span>
+            </label>
+            <label class="segment">
+              <input type="radio" name="theme" value="light">
+              <span>Priame slnko</span>
+            </label>
+          </fieldset>
+          <p id="theme-hint" class="muted small">Svetlý režim má zvýšený kontrast pre čitateľnosť na priamom slnku.</p>
+        </article>
+
+        <article class="card">
+          <h2 class="card-title">Šablóny</h2>
+          <p class="muted small">Šablóny A, B a C sú v aplikácii zamknuté. Obnovenie zruší všetky ručné prepisy ich hodnôt v záložke Balistika a vyberie Profil A. Vlastné profily ostanú.</p>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="st-restore">Obnoviť 3 pôvodné šablóny</button>
+        </article>
+
+        <article class="card">
+          <h2 class="card-title">Aplikácia a offline režim</h2>
+          <dl class="kv">
+            <dt>Pripojenie</dt><dd id="offline-status">overujem…</dd>
+            <dt>Service Worker</dt><dd id="st-sw-version">zisťujem…</dd>
+            <dt>Cache</dt><dd id="st-cache-info">—</dd>
+          </dl>
+          <p class="muted small">Všetky údaje zostávajú len vo vašom zariadení. Vyčistenie cache nemaže profily ani nastavenia.</p>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="st-force-update">Vynútiť aktualizáciu / Vyčistiť cache</button>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p><strong>Upozornenie:</strong> Balistiqs je fyzikálna simulácia (bodový model hmoty, tabuľky G1/G7). Výsledky sú odhad – nominálne údaje aj výpočty vždy overte streľbou na známe vzdialenosti a údajmi výrobcu. Autor nezodpovedá za použitie výsledkov.</p>
+  </footer>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+
+  <noscript><p class="noscript">Táto aplikácia vyžaduje zapnutý JavaScript.</p></noscript>
+</body>
+</html>
