@@ -25,7 +25,6 @@ Balistiqs je inštalovateľná webová aplikácia (PWA). Počíta dráhu strely,
 - [Architektúra](#architektúra)
 - [Limity simulácie a zodpovednosť](#limity-simulácie-a-zodpovednosť)
 - [Lokálne spustenie](#lokálne-spustenie)
-- [Nasadenie na GitHub Pages](#nasadenie-na-github-pages)
 - [PNG ikony 192×192 a 512×512](#png-ikony-192192-a-512512)
 - [Inštalácia do telefónu (iOS / Android)](#inštalácia-do-telefónu-ios--android)
 - [Test offline režimu (režim Lietadlo)](#test-offline-režimu-režim-lietadlo)
@@ -127,7 +126,7 @@ Jadro nikdy nevráti `NaN` ani `Infinity`. Neplatný vstup vyhodí `BallisticsEr
 - **Bez závislostí a bez build kroku.** Čisté ES moduly (`<script type="module">`): `app.js` importuje `ballistics.js` a `presets.js`.
 - **Oddelené vrstvy:** `ballistics.js` je čistá fyzika bez DOM, `presets.js` obsahuje dáta a validáciu, `app.js` celé UI. Výpočtové moduly sa dajú testovať samostatne v Node.js.
 - **Bezpečnosť:** žiadne `eval` ani `innerHTML` s používateľskými dátami. Všetok text ide cez `textContent`. Importované a zdieľané profily prechádzajú whitelistom kľúčov a kontrolou typov a rozsahov.
-- **Offline:** Service Worker s precache všetkých súborov (relatívne cesty `./`, takže funguje aj na podceste GitHub Pages) a stratégiou cache-first. Po každej zmene súborov sa zvyšuje `CACHE_VERSION` v `sw.js`.
+- **Offline:** Service Worker s precache všetkých súborov (relatívne cesty `./`, takže funguje aj na podceste GitHub Pages) a stratégiou cache-first. Po každej zmene súborov sa zvyšuje `CACHE_VERSION` v `sw.js` (aktuálne `v7`).
 - **Údaje:** iba `localStorage` (`balistiqs.*`). Nič sa neodosiela.
 
 ---
@@ -163,22 +162,6 @@ npx serve .
 Potom otvorte `http://localhost:8000/`. Na `localhost` funguje Service Worker aj bez HTTPS.
 
 > Server musí pre adresár vracať `index.html` (oba príkazy vyššie to robia). Inak zlyhá precache položky `./` a Service Worker sa nenainštaluje.
-
-## Nasadenie na GitHub Pages
-
-1. Vytvorte verejný repozitár (napr. `Balistiqs`) a nahrajte doň obsah priečinka:
-   ```bash
-   git init
-   git add .
-   git commit -m "Balistiqs – prvé vydanie"
-   git branch -M main
-   git remote add origin https://github.com/LuxuryVenom37/Balistiqs.git
-   git push -u origin main
-   ```
-2. Na GitHube otvorte **Settings → Pages**. V časti **Source** zvoľte *Deploy from a branch*, vetvu `main` a priečinok `/ (root)`, potom kliknite na **Save**.
-3. Po 1–2 minútach beží aplikácia na `https://LuxuryVenom37.github.io/Balistiqs/`. Rovnaká adresa je v odkaze na živé demo a v `og:url` / `og:image` v `index.html`.
-4. Súbor `.nojekyll` vypína Jekyll, takže sa súbory zverejnia bez úprav.
-5. **Pri každej aktualizácii** zvýšte `CACHE_VERSION` v `sw.js` (aktuálne `v7`, ďalšia `v8`), aby si zariadenia stiahli novú verziu. V aplikácii ju možno vynútiť aj tlačidlom *Nastavenia → Vynútiť aktualizáciu / Vyčistiť cache*.
 
 ## PNG ikony 192×192 a 512×512
 
